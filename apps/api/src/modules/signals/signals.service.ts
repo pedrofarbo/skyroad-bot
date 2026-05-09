@@ -14,6 +14,8 @@ export interface CreateSignalDto {
   takeProfit: number;
   confidence?: number;
   metadata?: Record<string, unknown>;
+  status?: DbSignalStatus;
+  rejectionReason?: string;
 }
 
 @Injectable()
@@ -37,6 +39,8 @@ export class SignalsService {
 
     if (dto.confidence !== undefined) signal.confidence = dto.confidence;
     if (dto.metadata) signal.metadata = dto.metadata;
+    if (dto.status) signal.status = dto.status;
+    if (dto.rejectionReason) signal.rejectionReason = dto.rejectionReason;
 
     return this.repo.save(signal);
   }

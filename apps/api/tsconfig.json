@@ -9,7 +9,8 @@
       "@skyroad/db": ["../../packages/db/dist/index.d.ts"],
       "@skyroad/exchanges": ["../../packages/exchanges/dist/index.d.ts"],
       "@skyroad/indicators": ["../../packages/indicators/dist/index.d.ts"],
-      "@skyroad/strategies": ["../../packages/strategies/dist/index.d.ts"]
+      "@skyroad/strategies": ["../../packages/strategies/dist/index.d.ts"],
+      "@skyroad/risk": ["../../packages/risk/dist/index.d.ts"]
     }
   },
   "include": ["src"],

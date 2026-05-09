@@ -7,6 +7,7 @@ import type { BaseStrategy } from '@skyroad/strategies';
 import { InjectRedis } from '../market-data/redis.provider';
 import { StrategiesService } from '../strategies/strategies.service';
 import { SignalsService } from '../signals/signals.service';
+import { RiskService } from '../risk/risk.service';
 import type { Strategy } from '@skyroad/db';
 
 @Injectable()
@@ -25,6 +26,7 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
     @InjectRedis() private readonly redis: Redis,
     private readonly strategiesService: StrategiesService,
     private readonly signalsService: SignalsService,
+    private readonly riskService: RiskService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -89,6 +91,20 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
       const signal = instance.onCandle(candle, { candles: history });
       if (!signal) return;
 
+      // Run signal through risk engine before persisting
+      const decision = await this.riskService.validateSignal(
+        {
+          userId: record.userId,
+          strategyId: record.id,
+          symbol: signal.symbol,
+          side: signal.side,
+          signalPrice: signal.signalPrice,
+          stopLoss: signal.stopLoss,
+          takeProfit: signal.takeProfit,
+        },
+        record.userId,
+      );
+
       const createDto: Parameters<typeof this.signalsService.create>[0] = {
         strategyId: record.id,
         userId: record.userId,
@@ -97,23 +113,34 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
         signalPrice: signal.signalPrice,
         stopLoss: signal.stopLoss,
         takeProfit: signal.takeProfit,
+        status: decision.approved ? 'PENDING' : 'REJECTED',
       };
       if (signal.confidence !== undefined) createDto.confidence = signal.confidence;
       if (signal.metadata) createDto.metadata = signal.metadata;
+      if (!decision.approved && decision.reason) createDto.rejectionReason = decision.reason;
+
       const saved = await this.signalsService.create(createDto);
 
-      this.logger.log(
-        {
-          signalId: saved.id,
-          strategyId: record.id,
-          symbol: signal.symbol,
-          side: signal.side,
-          price: signal.signalPrice,
-          sl: signal.stopLoss,
-          tp: signal.takeProfit,
-        },
-        'Signal generated',
-      );
+      if (decision.approved) {
+        this.logger.log(
+          {
+            signalId: saved.id,
+            strategyId: record.id,
+            symbol: signal.symbol,
+            side: signal.side,
+            price: signal.signalPrice,
+            sl: signal.stopLoss,
+            tp: signal.takeProfit,
+            positionSizeUsdt: decision.positionSizeUsdt,
+          },
+          'Signal approved',
+        );
+      } else {
+        this.logger.log(
+          { signalId: saved.id, strategyId: record.id, reason: decision.reason },
+          'Signal rejected by risk engine',
+        );
+      }
     } catch (err) {
       this.logger.error({ strategyId: record.id, err }, 'Strategy execution error');
     }

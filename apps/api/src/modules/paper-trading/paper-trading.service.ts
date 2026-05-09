@@ -6,6 +6,7 @@ import { REDIS_KEYS, SUPPORTED_SYMBOLS } from '@skyroad/core';
 import { OrdersService } from '../orders/orders.service';
 import { TradesService } from '../trades/trades.service';
 import { PositionsService } from '../positions/positions.service';
+import { RiskService } from '../risk/risk.service';
 import type { Order } from '@skyroad/db';
 
 const PAPER_FEE_RATE = 0.001;
@@ -27,6 +28,7 @@ export class PaperTradingService implements OnModuleInit, OnModuleDestroy {
     private readonly ordersService: OrdersService,
     private readonly tradesService: TradesService,
     private readonly positionsService: PositionsService,
+    private readonly riskService: RiskService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -180,6 +182,8 @@ export class PaperTradingService implements OnModuleInit, OnModuleDestroy {
         feesTotal: fee,
         exitReason: 'MANUAL',
       });
+
+      await this.riskService.recordTrade(order.userId, pnl);
     }
 
     const position = await this.positionsService.findOne(order.userId, order.symbol);
