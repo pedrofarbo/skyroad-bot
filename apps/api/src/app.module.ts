@@ -3,7 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
-import { User, ExchangeConnection, AuditLog, Candle } from '@skyroad/db';
+import { User, ExchangeConnection, AuditLog, Candle, Order, Trade, Position } from '@skyroad/db';
 import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
@@ -11,6 +11,10 @@ import { SystemModule } from './modules/system/system.module';
 import { MarketDataModule } from './modules/market-data/market-data.module';
 import { CandlesModule } from './modules/candles/candles.module';
 import { ExchangesModule } from './modules/exchanges/exchanges.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { TradesModule } from './modules/trades/trades.module';
+import { PositionsModule } from './modules/positions/positions.module';
+import { PaperTradingModule } from './modules/paper-trading/paper-trading.module';
 import appConfig from './config/app.config';
 
 @Module({
@@ -45,7 +49,7 @@ import appConfig from './config/app.config';
         type: 'postgres' as const,
         url: config.getOrThrow<string>('DATABASE_URL'),
         ssl: config.get('DATABASE_SSL') === 'true' ? { rejectUnauthorized: false } : false,
-        entities: [User, ExchangeConnection, AuditLog, Candle],
+        entities: [User, ExchangeConnection, AuditLog, Candle, Order, Trade, Position],
         migrations: [],
         synchronize: false,
         logging: config.get('NODE_ENV') === 'development' ? ['error'] : ['error'],
@@ -67,6 +71,10 @@ import appConfig from './config/app.config';
     CandlesModule,
     ExchangesModule,
     MarketDataModule,
+    OrdersModule,
+    TradesModule,
+    PositionsModule,
+    PaperTradingModule,
   ],
 })
 export class AppModule {}

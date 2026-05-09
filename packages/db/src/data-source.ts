@@ -4,6 +4,9 @@ import { User } from './entities/User';
 import { ExchangeConnection } from './entities/ExchangeConnection';
 import { AuditLog } from './entities/AuditLog';
 import { Candle } from './entities/Candle';
+import { Order } from './entities/Order';
+import { Trade } from './entities/Trade';
+import { Position } from './entities/Position';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const isSSL = process.env['DATABASE_SSL'] === 'true';
@@ -16,7 +19,7 @@ export const AppDataSource = new DataSource({
   type: 'postgres',
   url: DATABASE_URL,
   ssl: isSSL ? { rejectUnauthorized: false } : false,
-  entities: [User, ExchangeConnection, AuditLog, Candle],
+  entities: [User, ExchangeConnection, AuditLog, Candle, Order, Trade, Position],
   migrations: [__dirname + '/migrations/*.{js,ts}'],
   migrationsTableName: 'typeorm_migrations',
   synchronize: false,
