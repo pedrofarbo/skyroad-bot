@@ -18,6 +18,7 @@ import { PaperTradingModule } from './modules/paper-trading/paper-trading.module
 import { StrategiesModule } from './modules/strategies/strategies.module';
 import { SignalsModule } from './modules/signals/signals.module';
 import { StrategyEngineModule } from './modules/strategy-engine/strategy-engine.module';
+import { WsModule } from './ws/ws.module';
 import appConfig from './config/app.config';
 
 @Module({
@@ -81,6 +82,7 @@ import appConfig from './config/app.config';
     StrategiesModule,
     SignalsModule,
     StrategyEngineModule,
+    WsModule,
   ],
 })
 export class AppModule {}

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, Request, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, Request, UseGuards, NotFoundException } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { StrategiesService } from './strategies.service';
 import { SignalsService } from '../signals/signals.service';
@@ -49,6 +49,13 @@ export class StrategiesController {
   @Patch(':id/toggle')
   toggle(@Request() req: AuthRequest, @Param('id') id: string) {
     return this.strategiesService.toggle(id, req.user.userId);
+  }
+
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
+    const strategy = await this.strategiesService.findById(id);
+    if (!strategy) throw new NotFoundException();
+    return strategy;
   }
 
   @Get(':id/signals')

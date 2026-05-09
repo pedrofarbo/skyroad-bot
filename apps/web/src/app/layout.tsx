@@ -7,10 +7,14 @@ export const metadata: Metadata = {
   description: 'Automated trading dashboard',
 };
 
+import { Providers } from './providers';
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }
