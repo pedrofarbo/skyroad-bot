@@ -1,0 +1,26 @@
+{
+  "name": "@skyroad/db",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "dev": "tsc --watch",
+    "db:generate": "typeorm migration:generate",
+    "db:migrate": "typeorm migration:run -d dist/data-source.js",
+    "db:revert": "typeorm migration:revert -d dist/data-source.js"
+  },
+  "dependencies": {
+    "@skyroad/core": "workspace:*",
+    "pg": "^8.12.0",
+    "reflect-metadata": "^0.2.0",
+    "typeorm": "^0.3.20"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.0",
+    "typescript": "^5.5.0"
+  }
+}

@@ -1,0 +1,5 @@
+web: node apps/api/dist/main.js
+worker-market: node apps/api/dist/workers/market-data.worker.js
+worker-strategy: node apps/api/dist/workers/strategy.worker.js
+worker-execution: node apps/api/dist/workers/execution.worker.js
+worker-notifier: node apps/api/dist/workers/notifier.worker.js
