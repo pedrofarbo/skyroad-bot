@@ -1,0 +1,20 @@
+{
+  "name": "@skyroad/strategies",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "@skyroad/core": "workspace:*",
+    "@skyroad/indicators": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}

@@ -24,6 +24,8 @@
     "@skyroad/core": "workspace:*",
     "@skyroad/db": "workspace:*",
     "@skyroad/exchanges": "workspace:*",
+    "@skyroad/indicators": "workspace:*",
+    "@skyroad/strategies": "workspace:*",
     "bcrypt": "^5.1.0",
     "bullmq": "^5.0.0",
     "fastify": "^5.0.0",

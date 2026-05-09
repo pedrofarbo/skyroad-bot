@@ -68,6 +68,12 @@ importers:
       '@skyroad/exchanges':
         specifier: workspace:*
         version: link:../../packages/exchanges
+      '@skyroad/indicators':
+        specifier: workspace:*
+        version: link:../../packages/indicators
+      '@skyroad/strategies':
+        specifier: workspace:*
+        version: link:../../packages/strategies
       bcrypt:
         specifier: ^5.1.0
         version: 5.1.1
@@ -253,6 +259,29 @@ importers:
       '@types/ws':
         specifier: ^8.5.0
         version: 8.18.1
+      typescript:
+        specifier: ^5.5.0
+        version: 5.9.3
+
+  packages/indicators:
+    dependencies:
+      technicalindicators:
+        specifier: ^3.1.0
+        version: 3.1.0
+    devDependencies:
+      typescript:
+        specifier: ^5.5.0
+        version: 5.9.3
+
+  packages/strategies:
+    dependencies:
+      '@skyroad/core':
+        specifier: workspace:*
+        version: link:../core
+      '@skyroad/indicators':
+        specifier: workspace:*
+        version: link:../indicators
+    devDependencies:
       typescript:
         specifier: ^5.5.0
         version: 5.9.3
@@ -1281,6 +1310,9 @@ packages:
 
   '@types/node@22.19.18':
     resolution: {integrity: sha512-9v00a+dn2yWVsYDEunWC4g/TcRKVq3r8N5FuZp7u0SGrPvdN9c2yXI9bBuf5Fl0hNCb+QTIePTn5pJs2pwBOQQ==}
+
+  '@types/node@6.14.13':
+    resolution: {integrity: sha512-J1F0XJ/9zxlZel5ZlbeSuHW2OpabrUAqpFuC2sm2I3by8sERQ8+KCjNKUcq8QHuzpGMWiJpo9ZxeHrqrP2KzQw==}
 
   '@types/passport-jwt@4.0.1':
     resolution: {integrity: sha512-Y0Ykz6nWP4jpxgEUYq8NoVZeCQPo1ZndJLfapI249g1jHChvRfZRO/LS3tqu26YgAS/laI1qx98sYGz0IalRXQ==}
@@ -3528,6 +3560,9 @@ packages:
     engines: {node: '>=10'}
     deprecated: Old versions of tar are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
+  technicalindicators@3.1.0:
+    resolution: {integrity: sha512-f16mOc+Y05hNy/of+UbGxhxQQmxUztCiluhsqC5QLUYz4WowUgKde9m6nIjK1Kay0wGHigT0IkOabpp0+22UfA==}
+
   terser-webpack-plugin@5.6.0:
     resolution: {integrity: sha512-Eum+5ajkaOhf5KbM26osvv21kLD7BaGqQ1UA4Ami4arYwylmGUQTgHFpHDdmJod1q4QXa66p0to/FBKID+J1vA==}
     engines: {node: '>= 10.13.0'}
@@ -5092,6 +5127,8 @@ snapshots:
   '@types/node@22.19.18':
     dependencies:
       undici-types: 6.21.0
+
+  '@types/node@6.14.13': {}
 
   '@types/passport-jwt@4.0.1':
     dependencies:
@@ -7589,6 +7626,10 @@ snapshots:
       minizlib: 2.1.2
       mkdirp: 1.0.4
       yallist: 4.0.0
+
+  technicalindicators@3.1.0:
+    dependencies:
+      '@types/node': 6.14.13
 
   terser-webpack-plugin@5.6.0(webpack@5.106.0):
     dependencies:
