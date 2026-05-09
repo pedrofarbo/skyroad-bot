@@ -4,5 +4,6 @@ packages:
 allowBuilds:
   '@nestjs/core': true
   bcrypt: true
+  ccxt: true
   msgpackr-extract: true
   sharp: true

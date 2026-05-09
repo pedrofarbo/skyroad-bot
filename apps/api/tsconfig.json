@@ -6,7 +6,8 @@
     "emitDecoratorMetadata": true,
     "paths": {
       "@skyroad/core": ["../../packages/core/dist/index.d.ts"],
-      "@skyroad/db": ["../../packages/db/dist/index.d.ts"]
+      "@skyroad/db": ["../../packages/db/dist/index.d.ts"],
+      "@skyroad/exchanges": ["../../packages/exchanges/dist/index.d.ts"]
     }
   },
   "include": ["src"],

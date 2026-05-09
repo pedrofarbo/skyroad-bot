@@ -3,11 +3,14 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
-import { User, ExchangeConnection, AuditLog } from '@skyroad/db';
+import { User, ExchangeConnection, AuditLog, Candle } from '@skyroad/db';
 import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { SystemModule } from './modules/system/system.module';
+import { MarketDataModule } from './modules/market-data/market-data.module';
+import { CandlesModule } from './modules/candles/candles.module';
+import { ExchangesModule } from './modules/exchanges/exchanges.module';
 import appConfig from './config/app.config';
 
 @Module({
@@ -42,7 +45,7 @@ import appConfig from './config/app.config';
         type: 'postgres' as const,
         url: config.getOrThrow<string>('DATABASE_URL'),
         ssl: config.get('DATABASE_SSL') === 'true' ? { rejectUnauthorized: false } : false,
-        entities: [User, ExchangeConnection, AuditLog],
+        entities: [User, ExchangeConnection, AuditLog, Candle],
         migrations: [],
         synchronize: false,
         logging: config.get('NODE_ENV') === 'development' ? ['error'] : ['error'],
@@ -61,6 +64,9 @@ import appConfig from './config/app.config';
     AuthModule,
     UsersModule,
     SystemModule,
+    CandlesModule,
+    ExchangesModule,
+    MarketDataModule,
   ],
 })
 export class AppModule {}

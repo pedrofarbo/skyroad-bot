@@ -1,16 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { Redis } from 'ioredis';
+import type { Redis } from 'ioredis';
 import { REDIS_KEYS } from '@skyroad/core';
+import { InjectRedis } from '../market-data/redis.provider';
 
 @Injectable()
 export class SystemService {
   private readonly logger = new Logger(SystemService.name);
-  private readonly redis: Redis;
 
-  constructor(private readonly config: ConfigService) {
-    this.redis = new Redis(this.config.getOrThrow<string>('app.redisUrl'));
-  }
+  constructor(
+    @InjectRedis()
+    private readonly redis: Redis,
+  ) {}
 
   async halt(): Promise<void> {
     await this.redis.set(REDIS_KEYS.systemHalt, '1');
