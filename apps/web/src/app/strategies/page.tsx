@@ -9,6 +9,7 @@ import { useAuthStore } from '../../lib/auth-store';
 import { apiFetch } from '../../lib/api';
 import { Navbar } from '../../components/layout/Navbar';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import styles from './strategies.module.css';
 
 interface Strategy {
@@ -22,16 +23,127 @@ interface Strategy {
   createdAt: string;
 }
 
-const createSchema = z.object({
+const STRATEGY_TYPES = [
+  {
+    value: 'EMARSITrend',
+    label: 'EMA RSI Trend',
+    desc: 'Cruzamento de EMAs + RSI. Ideal para BTC em mercados de tendência.',
+    bestFor: 'BTC · tendência',
+  },
+  {
+    value: 'BollingerRSIReversion',
+    label: 'Bollinger RSI Reversion',
+    desc: 'Reversão à média por Bandas de Bollinger + RSI sobrevendido. Ideal para GOLD.',
+    bestFor: 'GOLD · lateralização',
+  },
+  {
+    value: 'MACDMomentum',
+    label: 'MACD Momentum',
+    desc: 'Cruzamento MACD com confirmação de tendência EMA50. Ideal para ETH.',
+    bestFor: 'ETH · impulso',
+  },
+] as const;
+
+type StrategyTypeValue = (typeof STRATEGY_TYPES)[number]['value'];
+
+const strategySchema = z.object({
   name: z.string().min(1).max(60),
+  type: z.enum(['EMARSITrend', 'BollingerRSIReversion', 'MACDMomentum']),
   symbol: z.enum(['BTCUSDT', 'ETHUSDT', 'PAXGUSDT']),
-  timeframe: z.enum(['1m', '5m', '15m', '1h', '4h']),
+  timeframe: z.enum(['1m', '5m', '15m', '30m', '1h', '4h', '1d']),
 });
 
-type CreateForm = z.infer<typeof createSchema>;
+type StrategyForm = z.infer<typeof strategySchema>;
+
+const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'] as const;
+
+function StrategyFormFields({
+  register,
+  errors,
+  selectedType,
+  setValue,
+  submitLabel,
+  isPending,
+  onCancel,
+}: {
+  register: ReturnType<typeof useForm<StrategyForm>>['register'];
+  errors: ReturnType<typeof useForm<StrategyForm>>['formState']['errors'];
+  selectedType: StrategyTypeValue;
+  setValue: ReturnType<typeof useForm<StrategyForm>>['setValue'];
+  submitLabel: string;
+  isPending: boolean;
+  onCancel: () => void;
+}) {
+  return (
+    <>
+      <div>
+        <p className={styles.field} style={{ marginBottom: 8 }}>
+          <label>Tipo de Estratégia</label>
+        </p>
+        <div className={styles.strategyCards}>
+          {STRATEGY_TYPES.map((st) => (
+            <button
+              key={st.value}
+              type="button"
+              className={
+                selectedType === st.value
+                  ? `${styles.strategyCard} ${styles.strategyCardActive}`
+                  : styles.strategyCard
+              }
+              onClick={() => setValue('type', st.value as StrategyTypeValue)}
+            >
+              <span className={styles.strategyCardName}>{st.label}</span>
+              <span className={styles.strategyCardDesc}>{st.desc}</span>
+              <span className={styles.strategyCardDesc} style={{ marginTop: 4, fontStyle: 'italic' }}>
+                Recomendado: {st.bestFor}
+              </span>
+            </button>
+          ))}
+        </div>
+        {errors.type && <span className={styles.error}>{errors.type.message}</span>}
+      </div>
+
+      <div className={styles.formRow}>
+        <div className={styles.field}>
+          <label>Nome</label>
+          <input {...register('name')} placeholder="Ex: BTC EMA-RSI 15m" />
+          {errors.name && <span className={styles.error}>{errors.name.message}</span>}
+        </div>
+        <div className={styles.field}>
+          <label>Símbolo</label>
+          <select {...register('symbol')}>
+            <option value="BTCUSDT">BTC/USDT</option>
+            <option value="ETHUSDT">ETH/USDT</option>
+            <option value="PAXGUSDT">GOLD/USDT</option>
+          </select>
+        </div>
+        <div className={styles.field}>
+          <label>Timeframe</label>
+          <select {...register('timeframe')}>
+            {TIMEFRAMES.map((tf) => (
+              <option key={tf} value={tf}>{tf}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className={styles.formActions}>
+        <button type="submit" className={styles.submitBtn} disabled={isPending}>
+          {isPending ? 'Salvando...' : submitLabel}
+        </button>
+        <button type="button" className={styles.cancelBtn} onClick={onCancel}>
+          Cancelar
+        </button>
+      </div>
+    </>
+  );
+}
 
 export default function StrategiesPage() {
-  const [showForm, setShowForm] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
   const init = useAuthStore((s) => s.init);
   const token = useAuthStore((s) => s.token);
   const qc = useQueryClient();
@@ -51,22 +163,65 @@ export default function StrategiesPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateForm) =>
+    mutationFn: (data: StrategyForm) =>
       apiFetch('/strategies', {
         method: 'POST',
-        body: JSON.stringify({ ...data, type: 'EMARSITrend', isPaper: true }),
+        body: JSON.stringify({ ...data, isPaper: true }),
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['strategies'] });
-      setShowForm(false);
-      reset();
+      setShowCreate(false);
+      createForm.reset();
     },
   });
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<CreateForm>({
-    resolver: zodResolver(createSchema),
-    defaultValues: { symbol: 'BTCUSDT', timeframe: '15m' },
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: StrategyForm }) =>
+      apiFetch(`/strategies/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['strategies'] });
+      setEditingId(null);
+    },
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiFetch(`/strategies/${id}`, { method: 'DELETE' }),
+    onSuccess: (_, id) => {
+      const name = strategies.find((s) => s.id === id)?.name ?? 'Estratégia';
+      void qc.invalidateQueries({ queryKey: ['strategies'] });
+      setDeletingId(null);
+      toast.success(`"${name}" excluída com sucesso`);
+    },
+    onError: () => {
+      toast.error('Erro ao excluir a estratégia');
+    },
+  });
+
+  const createForm = useForm<StrategyForm>({
+    resolver: zodResolver(strategySchema),
+    defaultValues: { type: 'EMARSITrend', symbol: 'BTCUSDT', timeframe: '15m' },
+  });
+
+  const editForm = useForm<StrategyForm>({
+    resolver: zodResolver(strategySchema),
+  });
+
+  function startEdit(s: Strategy) {
+    editForm.reset({
+      name: s.name,
+      type: s.type as StrategyTypeValue,
+      symbol: s.symbol as StrategyForm['symbol'],
+      timeframe: s.timeframe as StrategyForm['timeframe'],
+    });
+    setEditingId(s.id);
+    setDeletingId(null);
+  }
+
+  const createSelectedType = createForm.watch('type');
+  const editSelectedType = editForm.watch('type');
 
   return (
     <div className={styles.root}>
@@ -74,49 +229,28 @@ export default function StrategiesPage() {
       <div className={styles.content}>
         <div className={styles.toolbar}>
           <h1 className={styles.title}>Estratégias</h1>
-          <button className={styles.createBtn} onClick={() => setShowForm((v) => !v)}>
-            {showForm ? '✕ Cancelar' : '+ Nova Estratégia'}
+          <button
+            className={styles.createBtn}
+            onClick={() => { setShowCreate((v) => !v); setEditingId(null); }}
+          >
+            {showCreate ? '✕ Cancelar' : '+ Nova Estratégia'}
           </button>
         </div>
 
-        {showForm && (
+        {showCreate && (
           <form
             className={styles.form}
-            onSubmit={handleSubmit((data) => createMutation.mutate(data))}
+            onSubmit={createForm.handleSubmit((data) => createMutation.mutate(data))}
           >
-            <div className={styles.formRow}>
-              <div className={styles.field}>
-                <label>Nome</label>
-                <input {...register('name')} placeholder="Ex: BTC EMA-RSI 15m" />
-                {errors.name && <span className={styles.error}>{errors.name.message}</span>}
-              </div>
-              <div className={styles.field}>
-                <label>Símbolo</label>
-                <select {...register('symbol')}>
-                  <option value="BTCUSDT">BTC/USDT</option>
-                  <option value="ETHUSDT">ETH/USDT</option>
-                  <option value="PAXGUSDT">PAXG/USDT</option>
-                </select>
-              </div>
-              <div className={styles.field}>
-                <label>Timeframe</label>
-                <select {...register('timeframe')}>
-                  <option value="1m">1m</option>
-                  <option value="5m">5m</option>
-                  <option value="15m">15m</option>
-                  <option value="1h">1h</option>
-                  <option value="4h">4h</option>
-                </select>
-              </div>
-            </div>
-            <p className={styles.typeNote}>Tipo: EMARSITrend (EMA 9/21/50 + RSI + ATR)</p>
-            <button
-              type="submit"
-              className={styles.submitBtn}
-              disabled={createMutation.isPending}
-            >
-              {createMutation.isPending ? 'Criando...' : 'Criar Estratégia'}
-            </button>
+            <StrategyFormFields
+              register={createForm.register}
+              errors={createForm.formState.errors}
+              selectedType={createSelectedType}
+              setValue={createForm.setValue}
+              submitLabel="Criar Estratégia"
+              isPending={createMutation.isPending}
+              onCancel={() => { setShowCreate(false); createForm.reset(); }}
+            />
             {createMutation.isError && (
               <p className={styles.error}>{(createMutation.error as Error).message}</p>
             )}
@@ -137,6 +271,7 @@ export default function StrategiesPage() {
                     {s.isActive ? 'ATIVO' : 'PAUSADO'}
                   </span>
                 </div>
+
                 <div className={styles.cardMeta}>
                   <span>{s.type}</span>
                   <span>{s.symbol.replace('USDT', '/USDT')}</span>
@@ -145,13 +280,69 @@ export default function StrategiesPage() {
                     {s.isPaper ? 'PAPER' : 'LIVE'}
                   </span>
                 </div>
-                <button
-                  className={s.isActive ? styles.pauseBtn : styles.activateBtn}
-                  onClick={() => toggleMutation.mutate(s.id)}
-                  disabled={toggleMutation.isPending}
-                >
-                  {s.isActive ? '⏸ Pausar' : '▶ Ativar'}
-                </button>
+
+                {editingId === s.id ? (
+                  <form
+                    className={styles.inlineForm}
+                    onSubmit={editForm.handleSubmit((data) =>
+                      updateMutation.mutate({ id: s.id, data })
+                    )}
+                  >
+                    <StrategyFormFields
+                      register={editForm.register}
+                      errors={editForm.formState.errors}
+                      selectedType={editSelectedType}
+                      setValue={editForm.setValue}
+                      submitLabel="Salvar"
+                      isPending={updateMutation.isPending}
+                      onCancel={() => setEditingId(null)}
+                    />
+                    {updateMutation.isError && (
+                      <p className={styles.error}>{(updateMutation.error as Error).message}</p>
+                    )}
+                  </form>
+                ) : deletingId === s.id ? (
+                  <div className={styles.deleteConfirm}>
+                    <p>Excluir <strong>{s.name}</strong>? Esta ação não pode ser desfeita.</p>
+                    <div className={styles.deleteActions}>
+                      <button
+                        className={styles.deleteConfirmBtn}
+                        onClick={() => deleteMutation.mutate(s.id)}
+                        disabled={deleteMutation.isPending}
+                      >
+                        {deleteMutation.isPending ? 'Excluindo...' : 'Confirmar'}
+                      </button>
+                      <button
+                        className={styles.cancelBtn}
+                        onClick={() => setDeletingId(null)}
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={styles.cardActions}>
+                    <button
+                      className={s.isActive ? styles.pauseBtn : styles.activateBtn}
+                      onClick={() => toggleMutation.mutate(s.id)}
+                      disabled={toggleMutation.isPending}
+                    >
+                      {s.isActive ? '⏸ Pausar' : '▶ Ativar'}
+                    </button>
+                    <button
+                      className={styles.editBtn}
+                      onClick={() => startEdit(s)}
+                    >
+                      Editar
+                    </button>
+                    <button
+                      className={styles.deleteBtn}
+                      onClick={() => { setDeletingId(s.id); setEditingId(null); }}
+                    >
+                      Excluir
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

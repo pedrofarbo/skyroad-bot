@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, Request, UseGuards, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Request, UseGuards, NotFoundException, HttpCode } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { StrategiesService } from './strategies.service';
 import { SignalsService } from '../signals/signals.service';
@@ -16,6 +16,14 @@ const CreateStrategySchema = z.object({
   timeframe: z.string().min(1).max(10),
   params: z.record(z.unknown()).optional(),
   isPaper: z.boolean().optional(),
+});
+
+const UpdateStrategySchema = z.object({
+  name: z.string().min(1).max(60).optional(),
+  type: z.string().min(1).max(40).optional(),
+  symbol: z.string().min(1).max(20).optional(),
+  timeframe: z.string().min(1).max(10).optional(),
+  params: z.record(z.unknown()).optional(),
 });
 
 @UseGuards(JwtAuthGuard)
@@ -56,6 +64,24 @@ export class StrategiesController {
     const strategy = await this.strategiesService.findById(id);
     if (!strategy) throw new NotFoundException();
     return strategy;
+  }
+
+  @Patch(':id')
+  update(@Request() req: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    const dto = UpdateStrategySchema.parse(body);
+    const updateDto: Parameters<typeof this.strategiesService.update>[2] = {};
+    if (dto.name) updateDto.name = dto.name;
+    if (dto.type) updateDto.type = dto.type;
+    if (dto.symbol) updateDto.symbol = dto.symbol;
+    if (dto.timeframe) updateDto.timeframe = dto.timeframe;
+    if (dto.params) updateDto.params = dto.params;
+    return this.strategiesService.update(id, req.user.userId, updateDto);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@Request() req: AuthRequest, @Param('id') id: string) {
+    return this.strategiesService.remove(id, req.user.userId);
   }
 
   @Get(':id/signals')

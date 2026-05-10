@@ -103,12 +103,35 @@
   color: var(--color-text);
 }
 
-.timeframeBadge {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  background: var(--color-surface-2);
-  padding: 2px 6px;
+.tfPicker {
+  display: flex;
+  gap: 2px;
+  margin-left: 8px;
+}
+
+.tfBtn,
+.tfActive {
+  padding: 2px 8px;
   border-radius: 4px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.tfBtn:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.tfActive {
+  background: var(--color-surface-2);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 .sidebar {
@@ -189,4 +212,69 @@
   background: var(--color-surface-2);
   padding: 1px 5px;
   border-radius: 4px;
+}
+
+/* Bot Activity feed */
+.botFeed {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.botTick {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--color-surface-2);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.botTickSignal {
+  background: rgba(63, 185, 80, 0.08);
+  border: 1px solid rgba(63, 185, 80, 0.25);
+}
+
+.botTickHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.botTickTime {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.botTickSymbol {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.botTickSignalBadge {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-success);
+  background: rgba(63, 185, 80, 0.15);
+  padding: 1px 5px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.botTickIndicators {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.botTickReason {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-family: var(--font-sans, sans-serif);
+  font-style: italic;
 }

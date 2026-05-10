@@ -27,6 +27,29 @@
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 160px; }
 .field label { font-size: 12px; color: var(--color-text-muted); font-weight: 600; }
 .typeNote { font-size: 12px; color: var(--color-text-muted); }
+
+.strategyCards { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.strategyCard {
+  flex: 1;
+  min-width: 180px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.strategyCard:hover { border-color: var(--color-primary); background: var(--color-surface-2); }
+.strategyCardActive {
+  border-color: var(--color-primary);
+  background: rgba(63, 185, 80, 0.06);
+}
+.strategyCardName { font-size: 13px; font-weight: 700; color: var(--color-text); }
+.strategyCardDesc { font-size: 11px; color: var(--color-text-muted); line-height: 1.4; }
 .submitBtn {
   padding: 8px 20px;
   background: var(--color-primary);
@@ -76,3 +99,75 @@
 .pauseBtn:hover { border-color: var(--color-text-muted); color: var(--color-text); }
 
 .empty { text-align: center; padding: 60px 0; color: var(--color-text-muted); }
+
+.formActions { display: flex; gap: 8px; align-items: center; }
+
+.cancelBtn {
+  padding: 8px 16px;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.cancelBtn:hover { border-color: var(--color-text-muted); color: var(--color-text); }
+
+.cardActions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.editBtn {
+  padding: 6px 14px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.editBtn:hover { border-color: var(--color-primary); color: var(--color-primary); }
+
+.deleteBtn {
+  padding: 6px 14px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-danger);
+  cursor: pointer;
+  margin-left: auto;
+}
+.deleteBtn:hover { border-color: var(--color-danger); background: rgba(248, 81, 73, 0.08); }
+
+.inlineForm {
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.deleteConfirm {
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.deleteConfirm p { font-size: 13px; color: var(--color-text-muted); }
+.deleteConfirm strong { color: var(--color-text); }
+
+.deleteActions { display: flex; gap: 8px; }
+
+.deleteConfirmBtn {
+  padding: 6px 16px;
+  background: var(--color-danger);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.deleteConfirmBtn:hover { opacity: 0.85; }

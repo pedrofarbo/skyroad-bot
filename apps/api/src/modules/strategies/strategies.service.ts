@@ -52,4 +52,21 @@ export class StrategiesService {
   async findById(id: string): Promise<Strategy | null> {
     return this.repo.findOne({ where: { id } });
   }
+
+  async update(
+    id: string,
+    userId: string,
+    dto: { name?: string; type?: string; symbol?: string; timeframe?: string; params?: Record<string, unknown> },
+  ): Promise<Strategy> {
+    const strategy = await this.repo.findOne({ where: { id, userId } });
+    if (!strategy) throw new NotFoundException(`Strategy ${id} not found`);
+    Object.assign(strategy, dto);
+    return this.repo.save(strategy);
+  }
+
+  async remove(id: string, userId: string): Promise<void> {
+    const strategy = await this.repo.findOne({ where: { id, userId } });
+    if (!strategy) throw new NotFoundException(`Strategy ${id} not found`);
+    await this.repo.remove(strategy);
+  }
 }

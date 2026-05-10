@@ -1,4 +1,4 @@
-import { Entity, PrimaryColumn, Column } from 'typeorm';
+import { Entity, PrimaryColumn, Column, BeforeInsert, BeforeUpdate } from 'typeorm';
 
 @Entity('positions')
 export class Position {
@@ -22,4 +22,10 @@ export class Position {
 
   @Column({ name: 'updated_at', type: 'timestamptz', default: () => 'NOW()' })
   updatedAt!: Date;
+
+  @BeforeInsert()
+  @BeforeUpdate()
+  touch() {
+    this.updatedAt = new Date();
+  }
 }

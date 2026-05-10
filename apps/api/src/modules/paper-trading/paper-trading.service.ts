@@ -1,12 +1,14 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { InjectRedis } from '../market-data/redis.provider';
+import { InjectRedis } from '../../common/redis/redis.provider';
 import type { Redis } from 'ioredis';
 import type { Candle } from '@skyroad/core';
 import { REDIS_KEYS, SUPPORTED_SYMBOLS } from '@skyroad/core';
+import type { SupportedSymbol } from '@skyroad/core';
 import { OrdersService } from '../orders/orders.service';
 import { TradesService } from '../trades/trades.service';
 import { PositionsService } from '../positions/positions.service';
 import { RiskService } from '../risk/risk.service';
+import { SignalsService } from '../signals/signals.service';
 import type { Order } from '@skyroad/db';
 
 const PAPER_FEE_RATE = 0.001;
@@ -29,6 +31,7 @@ export class PaperTradingService implements OnModuleInit, OnModuleDestroy {
     private readonly tradesService: TradesService,
     private readonly positionsService: PositionsService,
     private readonly riskService: RiskService,
+    private readonly signalsService: SignalsService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -56,13 +59,11 @@ export class PaperTradingService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async processCandle(candle: Candle): Promise<void> {
-    // Only process 1m candles to avoid duplicate fills
     if (candle.timeframe !== '1m') return;
 
     const isHalted = await this.redis.get(REDIS_KEYS.systemHalt);
     if (isHalted) return;
 
-    // Query all NEW paper orders for this symbol across all users
     const orders = await this.findNewPaperOrdersForSymbol(candle.symbol);
     if (orders.length === 0) return;
 
@@ -73,7 +74,7 @@ export class PaperTradingService implements OnModuleInit, OnModuleDestroy {
 
   private async tryFillOrder(order: Order, candle: Candle): Promise<void> {
     let triggered = false;
-    let rawFillPrice = candle.open; // fill at candle open (anti look-ahead bias)
+    let rawFillPrice = candle.open;
 
     const side = order.side as 'BUY' | 'SELL';
     const orderType = order.type as 'MARKET' | 'LIMIT' | 'STOP_LOSS_LIMIT';
@@ -150,9 +151,59 @@ export class PaperTradingService implements OnModuleInit, OnModuleDestroy {
       isPaper: true,
     });
 
+    // Place SL and TP exit orders based on the originating signal
+    if (order.signalId) {
+      await this.placeExitOrders(order, qty, order.signalId);
+    }
+
     this.logger.log(
       { userId: order.userId, symbol: order.symbol, fillPrice, qty, fee },
       'Paper BUY filled',
+    );
+  }
+
+  private async placeExitOrders(
+    entryOrder: Order,
+    qty: number,
+    signalId: string,
+  ): Promise<void> {
+    const signal = await this.signalsService.findById(signalId);
+    if (!signal) return;
+
+    const sl = Number(signal.stopLoss);
+    const tp = Number(signal.takeProfit);
+    const symbol = entryOrder.symbol as SupportedSymbol;
+
+    await this.ordersService.create({
+      userId: entryOrder.userId,
+      clientOrderId: `sl_${signalId}`,
+      symbol,
+      side: 'SELL',
+      type: 'STOP_LOSS_LIMIT',
+      quantity: qty,
+      price: sl,
+      stopPrice: sl,
+      isPaper: true,
+      signalId,
+    });
+
+    await this.ordersService.create({
+      userId: entryOrder.userId,
+      clientOrderId: `tp_${signalId}`,
+      symbol,
+      side: 'SELL',
+      type: 'LIMIT',
+      quantity: qty,
+      price: tp,
+      isPaper: true,
+      signalId,
+    });
+
+    await this.signalsService.updateStatus(signalId, 'EXECUTED');
+
+    this.logger.log(
+      { signalId, sl, tp, qty },
+      'Exit orders placed (SL + TP)',
     );
   }
 
@@ -162,7 +213,6 @@ export class PaperTradingService implements OnModuleInit, OnModuleDestroy {
     qty: number,
     fee: number,
   ): Promise<void> {
-    // Close the oldest open LONG trade for this symbol
     const openTrades = await this.tradesService.findOpen(order.userId);
     const trade = openTrades.find(
       (t) => t.symbol === order.symbol && t.side === 'LONG',
@@ -180,7 +230,7 @@ export class PaperTradingService implements OnModuleInit, OnModuleDestroy {
         pnl,
         pnlPct,
         feesTotal: fee,
-        exitReason: 'MANUAL',
+        exitReason: order.clientOrderId.startsWith('sl_') ? 'SL' : 'TP',
       });
 
       await this.riskService.recordTrade(order.userId, pnl);
@@ -204,6 +254,21 @@ export class PaperTradingService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    // Cancel the sibling exit order (OCO behaviour)
+    if (order.signalId) {
+      const isSL = order.clientOrderId.startsWith('sl_');
+      const siblingId = isSL ? `tp_${order.signalId}` : `sl_${order.signalId}`;
+      try {
+        const sibling = await this.ordersService.findByClientOrderId(siblingId);
+        if (sibling && sibling.status === 'NEW') {
+          await this.ordersService.updateStatus(siblingId, { status: 'CANCELED' });
+          this.logger.log({ siblingId }, 'Sibling exit order canceled (OCO)');
+        }
+      } catch {
+        // sibling may not exist for legacy orders
+      }
+    }
+
     this.logger.log(
       { userId: order.userId, symbol: order.symbol, fillPrice, qty, fee },
       'Paper SELL filled',
@@ -211,8 +276,6 @@ export class PaperTradingService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async findNewPaperOrdersForSymbol(symbol: string): Promise<Order[]> {
-    // We use a raw query via ordersService to find NEW paper orders matching this symbol.
-    // findByUser requires a userId, so we query across all users via a dedicated method.
     return this.ordersService.findNewPaperBySymbol(symbol);
   }
 }

@@ -42,7 +42,10 @@ export class EMARSITrendStrategy extends BaseStrategy {
 
   onCandle(candle: Candle, context: StrategyContext): Signal | null {
     const candles = [...context.candles, candle];
-    if (candles.length < this.requiredCandles) return null;
+    if (candles.length < this.requiredCandles) {
+      this.lastDecisionReason = `Aguardando candles (${candles.length}/${this.requiredCandles})`;
+      return null;
+    }
 
     const closes = candles.map((c) => c.close);
     const highs = candles.map((c) => c.high);
@@ -72,29 +75,48 @@ export class EMARSITrendStrategy extends BaseStrategy {
       lastRsi === undefined ||
       lastAtr === undefined
     ) {
+      this.lastDecisionReason = 'Indicadores insuficientes';
       return null;
     }
 
-    // EMA(fast) crossed above EMA(slow) on this candle
+    this.lastIndicators = {
+      ema9: lastFast,
+      ema21: lastSlow,
+      ema50: lastTrend,
+      rsi: lastRsi,
+      atr: lastAtr,
+    };
+
     const emaCrossUp = crossedAbove2(prevFast, prevSlow, lastFast, lastSlow);
-    if (!emaCrossUp) return null;
+    if (!emaCrossUp) {
+      this.lastDecisionReason = 'Sem cruzamento de EMA';
+      return null;
+    }
 
-    // RSI in neutral-bullish zone
-    if (lastRsi < this.p.rsiLow || lastRsi > this.p.rsiHigh) return null;
+    if (lastRsi < this.p.rsiLow || lastRsi > this.p.rsiHigh) {
+      this.lastDecisionReason = `RSI fora da zona (${lastRsi.toFixed(1)})`;
+      return null;
+    }
 
-    // Price above trend EMA
-    if (candle.close <= lastTrend) return null;
+    if (candle.close <= lastTrend) {
+      this.lastDecisionReason = 'Preço abaixo da EMA50';
+      return null;
+    }
 
-    // Volume above 20-period average
     const recentVols = volumes.slice(-this.p.volMaPeriod);
     const avgVol = sma(recentVols);
-    if (candle.volume <= avgVol) return null;
+    if (candle.volume <= avgVol) {
+      this.lastDecisionReason = 'Volume insuficiente';
+      return null;
+    }
 
     const stopLoss = candle.close - lastAtr * this.p.atrSlMult;
     const takeProfit = candle.close + lastAtr * this.p.atrTpMult;
 
+    this.lastDecisionReason = 'Sinal gerado';
+
     return {
-      strategyId: '',  // filled by caller
+      strategyId: '',
       symbol: candle.symbol,
       side: 'BUY',
       signalPrice: candle.close,
@@ -119,14 +141,10 @@ export class EMARSITrendStrategy extends BaseStrategy {
     emaTrend: number,
     price: number,
   ): number {
-    // 0–100 confidence score based on how well conditions are met
     let score = 50;
-    // RSI closest to 55 (center of [40,70]) gets bonus
     score += 20 * (1 - Math.abs(rsi - 55) / 15);
-    // EMA spread bonus (wider spread = stronger trend)
     const spread = (emaFast - emaSlow) / emaSlow;
     score += Math.min(15, spread * 1000);
-    // Distance above trend
     const trendDist = (price - emaTrend) / emaTrend;
     score += Math.min(15, trendDist * 1000);
     return Math.min(100, Math.max(0, Math.round(score)));

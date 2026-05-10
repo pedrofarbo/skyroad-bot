@@ -1,14 +1,18 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import type { Candle } from '@skyroad/core';
-import { REDIS_KEYS, SUPPORTED_SYMBOLS } from '@skyroad/core';
-import { EMARSITrendStrategy } from '@skyroad/strategies';
+import { REDIS_KEYS, SUPPORTED_SYMBOLS, SUPPORTED_TIMEFRAMES } from '@skyroad/core';
+import { EMARSITrendStrategy, BollingerRSIReversionStrategy, MACDMomentumStrategy } from '@skyroad/strategies';
 import type { BaseStrategy } from '@skyroad/strategies';
-import { InjectRedis } from '../market-data/redis.provider';
+import { InjectRedis } from '../../common/redis/redis.provider';
 import { StrategiesService } from '../strategies/strategies.service';
 import { SignalsService } from '../signals/signals.service';
 import { RiskService } from '../risk/risk.service';
+import { OrdersService } from '../orders/orders.service';
+import { PositionsService } from '../positions/positions.service';
+import { TradingGateway } from '../../ws/trading.gateway';
 import type { Strategy } from '@skyroad/db';
+import type { SupportedSymbol } from '@skyroad/core';
 
 @Injectable()
 export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
@@ -27,13 +31,16 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
     private readonly strategiesService: StrategiesService,
     private readonly signalsService: SignalsService,
     private readonly riskService: RiskService,
+    private readonly ordersService: OrdersService,
+    private readonly positionsService: PositionsService,
+    private readonly gateway: TradingGateway,
   ) {}
 
   async onModuleInit(): Promise<void> {
     this.subscriber = this.redis.duplicate();
 
     const channels = SUPPORTED_SYMBOLS.flatMap((s) =>
-      (['15m'] as const).map((tf) => REDIS_KEYS.candlesChannel(s, tf)),
+      SUPPORTED_TIMEFRAMES.map((tf) => REDIS_KEYS.candlesChannel(s, tf)),
     );
 
     await this.subscriber.subscribe(...channels);
@@ -46,7 +53,7 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
       }
     });
 
-    this.logger.log('Strategy engine started (listening on 15m candles)');
+    this.logger.log('Strategy engine started (listening on all timeframes)');
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -89,6 +96,21 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
 
     try {
       const signal = instance.onCandle(candle, { candles: history });
+
+      if (candle.isClosed) {
+        this.gateway.broadcastBotTick({
+          strategyId: record.id,
+          strategyName: record.name,
+          symbol: candle.symbol,
+          timeframe: candle.timeframe,
+          price: candle.close,
+          indicators: instance.lastIndicators,
+          hasSignal: !!signal,
+          reason: instance.lastDecisionReason,
+          timestamp: new Date().toISOString(),
+        });
+      }
+
       if (!signal) return;
 
       // Run signal through risk engine before persisting
@@ -120,8 +142,10 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
       if (!decision.approved && decision.reason) createDto.rejectionReason = decision.reason;
 
       const saved = await this.signalsService.create(createDto);
+      this.gateway.broadcastSignal(saved);
 
       if (decision.approved) {
+        await this.placeEntryOrder(record, signal, saved.id, decision.positionSizeUsdt ?? 0);
         this.logger.log(
           {
             signalId: saved.id,
@@ -133,7 +157,7 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
             tp: signal.takeProfit,
             positionSizeUsdt: decision.positionSizeUsdt,
           },
-          'Signal approved',
+          'Signal approved — entry order placed',
         );
       } else {
         this.logger.log(
@@ -146,6 +170,37 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  private async placeEntryOrder(
+    record: Strategy,
+    signal: { symbol: string; side: string; signalPrice: number },
+    signalId: string,
+    positionSizeUsdt: number,
+  ): Promise<void> {
+    // Skip if there is already an open position for this symbol
+    const existing = await this.positionsService.findOne(record.userId, signal.symbol);
+    if (existing && Number(existing.quantity) > 0) {
+      this.logger.log(
+        { symbol: signal.symbol, userId: record.userId },
+        'Skipping entry — position already open',
+      );
+      return;
+    }
+
+    const qty = positionSizeUsdt > 0 ? positionSizeUsdt / signal.signalPrice : 0;
+    if (qty <= 0) return;
+
+    await this.ordersService.create({
+      userId: record.userId,
+      clientOrderId: `entry_${signalId}`,
+      symbol: signal.symbol as SupportedSymbol,
+      side: 'BUY',
+      type: 'MARKET',
+      quantity: qty,
+      isPaper: record.isPaper,
+      signalId,
+    });
+  }
+
   private getOrCreateInstance(record: Strategy): BaseStrategy | null {
     if (this.instances.has(record.id)) {
       return this.instances.get(record.id)!;
@@ -153,8 +208,13 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
 
     let instance: BaseStrategy | null = null;
 
+    const params = record.params as Record<string, number>;
     if (record.type === 'EMARSITrend') {
-      instance = new EMARSITrendStrategy(record.params as Record<string, number>);
+      instance = new EMARSITrendStrategy(params);
+    } else if (record.type === 'BollingerRSIReversion') {
+      instance = new BollingerRSIReversionStrategy(params);
+    } else if (record.type === 'MACDMomentum') {
+      instance = new MACDMomentumStrategy(params);
     }
 
     if (instance) {

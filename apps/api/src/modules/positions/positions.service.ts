@@ -28,7 +28,6 @@ export class PositionsService {
 
     position.quantity = update.quantity;
     position.unrealizedPnl = update.unrealizedPnl ?? 0;
-    position.updatedAt = new Date();
     if (update.avgEntryPrice !== undefined) position.avgEntryPrice = update.avgEntryPrice;
 
     return this.repo.save(position);

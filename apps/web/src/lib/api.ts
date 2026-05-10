@@ -8,10 +8,11 @@ function getToken(): string | null {
 
 export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const token = getToken();
+  const hasBody = options?.body !== undefined;
   const res = await fetch(`${API_BASE}/api/v1${path}`, {
     ...options,
     headers: {
-      'Content-Type': 'application/json',
+      ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options?.headers ?? {}),
     },
@@ -27,5 +28,8 @@ export async function apiFetch<T>(path: string, options?: RequestInit): Promise<
     throw new Error(err.message ?? `HTTP ${res.status}`);
   }
 
+  if (res.status === 204 || res.headers.get('content-length') === '0') {
+    return undefined as T;
+  }
   return res.json() as Promise<T>;
 }

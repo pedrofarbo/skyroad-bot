@@ -55,6 +55,10 @@ export class SignalsService {
     return this.repo.save(signal);
   }
 
+  async findById(id: string): Promise<Signal | null> {
+    return this.repo.findOne({ where: { id } });
+  }
+
   async findByStrategy(strategyId: string, limit = 50): Promise<Signal[]> {
     return this.repo.find({
       where: { strategyId },
@@ -63,9 +67,9 @@ export class SignalsService {
     });
   }
 
-  async findByUser(userId: string, limit = 50): Promise<Signal[]> {
+  async findByUser(userId: string, limit = 50, symbol?: string): Promise<Signal[]> {
     return this.repo.find({
-      where: { userId },
+      where: symbol ? { userId, symbol } : { userId },
       order: { createdAt: 'DESC' },
       take: limit,
     });

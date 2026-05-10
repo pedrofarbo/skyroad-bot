@@ -97,4 +97,8 @@ export class OrdersService {
   async findNewPaperBySymbol(symbol: string): Promise<Order[]> {
     return this.repo.find({ where: { symbol, status: 'NEW', isPaper: true } });
   }
+
+  async cancelNewByUserAndSymbol(userId: string, symbol: string): Promise<void> {
+    await this.repo.update({ userId, symbol, status: 'NEW' }, { status: 'CANCELED' });
+  }
 }

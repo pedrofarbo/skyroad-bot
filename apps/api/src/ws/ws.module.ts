@@ -2,11 +2,10 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TradingGateway } from './trading.gateway';
-import { MarketDataModule } from '../modules/market-data/market-data.module';
+import { PositionsModule } from '../modules/positions/positions.module';
 
 @Module({
   imports: [
-    MarketDataModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: (config: ConfigService) => ({
@@ -14,6 +13,7 @@ import { MarketDataModule } from '../modules/market-data/market-data.module';
       }),
       inject: [ConfigService],
     }),
+    PositionsModule,
   ],
   providers: [TradingGateway],
   exports: [TradingGateway],

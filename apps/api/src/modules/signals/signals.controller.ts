@@ -13,10 +13,15 @@ export class SignalsController {
   constructor(private readonly signalsService: SignalsService) {}
 
   @Get('recent')
-  getRecent(@Request() req: AuthRequest, @Query('limit') limit?: string) {
+  getRecent(
+    @Request() req: AuthRequest,
+    @Query('limit') limit?: string,
+    @Query('symbol') symbol?: string,
+  ) {
     return this.signalsService.findByUser(
       req.user.userId,
       limit ? parseInt(limit, 10) : 20,
+      symbol,
     );
   }
 }
